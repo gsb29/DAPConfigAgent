@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: ISD Feed File Manager API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: isds
+    description: ISD operations
+  - name: feedFiles
+    description: Feed file operations
 paths:
   /healthz:
     get:
@@ -24,6 +28,117 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /isds:
+    get:
+      operationId: listIsds
+      tags: [isds]
+      summary: List all ISDs with their feed files
+      responses:
+        "200":
+          description: List of ISDs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IsdWithFiles"
+
+  /isds/sync:
+    post:
+      operationId: syncIsds
+      tags: [isds]
+      summary: Sync ISDs from centralized inventory sheet
+      responses:
+        "200":
+          description: Sync result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncResult"
+
+  /isds/summary:
+    get:
+      operationId: getIsdSummary
+      tags: [isds]
+      summary: Get summary stats for all ISDs
+      responses:
+        "200":
+          description: Summary statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IsdSummary"
+
+  /isds/{id}:
+    get:
+      operationId: getIsd
+      tags: [isds]
+      summary: Get a single ISD with its files
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: ISD detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IsdWithFiles"
+        "404":
+          description: Not found
+
+  /isds/{id}/start-config:
+    post:
+      operationId: startConfig
+      tags: [isds]
+      summary: Trigger the config workflow for an ISD
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Config workflow triggered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigResult"
+        "404":
+          description: Not found
+
+  /feed-files/{id}/status:
+    patch:
+      operationId: updateFeedFileStatus
+      tags: [feedFiles]
+      summary: Update the review status of a feed file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedFileStatusUpdate"
+      responses:
+        "200":
+          description: Updated feed file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedFile"
+        "404":
+          description: Not found
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +149,105 @@ components:
       required:
         - status
 
+    Isd:
+      type: object
+      required: [id, name, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    FeedFile:
+      type: object
+      required: [id, isdId, filename, fileUrl, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        isdId:
+          type: integer
+        filename:
+          type: string
+        fileUrl:
+          type: string
+        status:
+          type: string
+          enum: [unreviewed, reviewed_with_feedback, reviewed_confirmed]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    IsdWithFiles:
+      type: object
+      required: [id, name, createdAt, updatedAt, files]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedFile"
+
+    FeedFileStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [unreviewed, reviewed_with_feedback, reviewed_confirmed]
+
+    SyncResult:
+      type: object
+      required: [imported, updated, total]
+      properties:
+        imported:
+          type: integer
+        updated:
+          type: integer
+        total:
+          type: integer
+        message:
+          type: string
+
+    IsdSummary:
+      type: object
+      required: [total, totalFiles, byStatus]
+      properties:
+        total:
+          type: integer
+        totalFiles:
+          type: integer
+        byStatus:
+          type: object
+          required: [unreviewed, reviewed_with_feedback, reviewed_confirmed]
+          properties:
+            unreviewed:
+              type: integer
+            reviewed_with_feedback:
+              type: integer
+            reviewed_confirmed:
+              type: integer
+
+    ConfigResult:
+      type: object
+      required: [isdId, isdName, triggered, triggeredAt]
+      properties:
+        isdId:
+          type: integer
+        isdName:
+          type: string
+        triggered:
+          type: boolean
+        triggeredAt:
+          type: string
